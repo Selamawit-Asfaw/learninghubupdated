@@ -1,0 +1,2350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BrightMinds Admin Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+    <style>
+        :root {
+            --primary: #4a6fa5;
+            --secondary: #ff9f1c;
+            --accent: #2ec4b6;
+            --light: #fdfffc;
+            --dark: #011627;
+            --success: #2ecc71;
+            --warning: #e74c3c;
+            --info: #3498db;
+            --gray: #95a5a6;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            display: flex;
+            background-color: #f5f7fa;
+            color: var(--dark);
+            min-height: 100vh;
+        }
+        
+        /* Sidebar */
+        .sidebar {
+            width: 280px;
+            background: linear-gradient(180deg, var(--primary) 0%, #3a5a8a 100%);
+            color: white;
+            padding: 1.5rem 1rem;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            z-index: 100;
+        }
+        
+        .admin-logo {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .admin-logo i {
+            font-size: 2.5rem;
+            color: var(--secondary);
+        }
+        
+        .admin-logo h2 {
+            font-size: 1.4rem;
+        }
+        
+        .admin-nav ul {
+            list-style: none;
+        }
+        
+        .admin-nav li {
+            margin-bottom: 0.5rem;
+        }
+        
+        .admin-nav a {
+            color: white;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem 1.2rem;
+            border-radius: 8px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+        
+        .admin-nav a:hover, .admin-nav a.active {
+            background-color: rgba(255,255,255,0.15);
+            transform: translateX(5px);
+        }
+        
+        .admin-nav i {
+            width: 25px;
+            font-size: 1.2rem;
+        }
+        
+        /* Main Content */
+        .admin-main {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+        
+        .admin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .admin-header h1 {
+            color: var(--primary);
+            font-size: 2rem;
+        }
+        
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .user-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background-color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+        
+        .admin-content {
+            background-color: white;
+            border-radius: 12px;
+            padding: 2rem;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            margin-bottom: 2rem;
+        }
+        
+        /* Dashboard Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 10px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+            border-left: 4px solid var(--primary);
+        }
+        
+        .stat-card.students {
+            border-left-color: var(--primary);
+        }
+        
+        .stat-card.quizzes {
+            border-left-color: var(--accent);
+        }
+        
+        .stat-card.results {
+            border-left-color: var(--success);
+        }
+        
+        .stat-card.progress {
+            border-left-color: var(--secondary);
+        }
+        
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: var(--dark);
+            margin: 0.5rem 0;
+        }
+        
+        .stat-label {
+            color: var(--gray);
+            font-size: 0.9rem;
+        }
+        
+        .stat-icon {
+            font-size: 2rem;
+            color: var(--primary);
+            margin-bottom: 1rem;
+        }
+        
+        /* Table Styles */
+        .table-container {
+            overflow-x: auto;
+            margin-top: 1rem;
+        }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+        
+        .data-table th, .data-table td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .data-table th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+            color: var(--dark);
+        }
+        
+        .data-table tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        /* Action Buttons */
+        .action-buttons {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .btn-sm {
+            padding: 0.4rem 0.8rem;
+            font-size: 0.85rem;
+        }
+        
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        .btn-success {
+            background-color: var(--success);
+            color: white;
+        }
+        
+        .btn-warning {
+            background-color: var(--warning);
+            color: white;
+        }
+        
+        .btn-info {
+            background-color: var(--info);
+            color: white;
+        }
+        
+        .btn-secondary {
+            background-color: var(--gray);
+            color: white;
+        }
+        
+        .btn:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+        }
+        
+        /* Progress Bars */
+        .progress-container {
+            height: 8px;
+            background-color: #e9ecef;
+            border-radius: 4px;
+            margin: 0.5rem 0;
+            overflow: hidden;
+            width: 100px;
+        }
+        
+        .progress-bar {
+            height: 100%;
+            background-color: var(--accent);
+            border-radius: 4px;
+        }
+        
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+        
+        .tab {
+            padding: 0.7rem 1.5rem;
+            background-color: #f8f9fa;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+        
+        .tab.active {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.7);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+        }
+        
+        .modal-content {
+            background-color: white;
+            border-radius: 12px;
+            padding: 2rem;
+            width: 90%;
+            max-width: 900px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .close-modal {
+            background: none;
+            border: none;
+            font-size: 1.8rem;
+            cursor: pointer;
+            color: #999;
+            transition: color 0.3s;
+        }
+        
+        .close-modal:hover {
+            color: var(--warning);
+        }
+        
+        /* Form Styles */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+        
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: var(--dark);
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 0.85rem;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+        
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(74, 111, 165, 0.1);
+        }
+        
+        /* Quiz Questions */
+        .question-container {
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            background-color: #fafafa;
+        }
+        
+        .question-header {
+            display: flex;
+            justify-content: between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        
+        .option-row {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 0.8rem;
+            padding: 0.5rem;
+            background: white;
+            border-radius: 4px;
+        }
+        
+        .option-letter {
+            font-weight: bold;
+            color: var(--primary);
+            min-width: 30px;
+        }
+        
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .sidebar {
+                width: 250px;
+            }
+            
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                padding: 1rem;
+            }
+            
+            .admin-nav ul {
+                display: flex;
+                overflow-x: auto;
+                gap: 0.5rem;
+                padding-bottom: 0.5rem;
+            }
+            
+            .admin-nav li {
+                margin-bottom: 0;
+            }
+            
+            .admin-nav a {
+                padding: 0.8rem 1rem;
+                white-space: nowrap;
+            }
+            
+            .admin-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .tabs {
+                overflow-x: auto;
+                flex-wrap: nowrap;
+            }
+        }
+        
+        /* Loading Spinner */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        .badge {
+        padding: 0.25rem 0.5rem;
+        border-radius: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+           }
+        .badge-success {
+        background-color: var(--success);
+        color: white;
+         }
+        .badge-secondary {
+        background-color: var(--gray);
+        color: white;
+            }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Toast Notifications */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 1rem 1.5rem;
+            background-color: var(--success);
+            color: white;
+            border-radius: 6px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            z-index: 1100;
+            transform: translateX(150%);
+            transition: transform 0.3s;
+        }
+        
+        .toast.show {
+            transform: translateX(0);
+        }
+        
+        .toast.error {
+            background-color: var(--warning);
+        }
+        
+        .toast.info {
+            background-color: var(--info);
+        }
+    </style>
+</head>
+<body>
+    <!-- Toast Notification -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="admin-logo">
+            <i class="fas fa-brain"></i>
+            <h2>BrightMinds Admin</h2>
+        </div>
+        
+        <nav class="admin-nav">
+            <ul>
+                <li><a href="#" class="active" data-tab="dashboard"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+                <li><a href="#" data-tab="students"><i class="fas fa-users"></i> Students</a></li>
+                <li><a href="#" data-tab="quiz-results"><i class="fas fa-chart-bar"></i> Quiz Results</a></li>
+                <li><a href="#" data-tab="quizzes"><i class="fas fa-tasks"></i> Manage Quizzes</a></li>
+                <li><a href="#" data-tab="profile"><i class="fas fa-user-cog"></i> Admin Profile</a></li>
+                <li><a href="#" id="logout"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
+            </ul>
+        </nav>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="admin-main">
+        <div class="admin-header">
+            <h1>Admin Dashboard</h1>
+            <div class="user-info">
+                <div class="user-avatar" id="user-avatar">A</div>
+                <div>
+                    <div id="admin-welcome">Welcome, Admin!</div>
+                    <div style="font-size: 0.9rem; color: #666;" id="admin-email"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Dashboard -->
+        <div class="admin-content" id="dashboard-content">
+            <h2>Overview</h2>
+            <p>Welcome to your admin dashboard. Here's a quick overview of your platform.</p>
+            
+            <div class="stats-grid">
+                <div class="stat-card students">
+                    <div class="stat-icon"><i class="fas fa-users"></i></div>
+                    <div class="stat-value" id="total-students">0</div>
+                    <div class="stat-label">Total Students</div>
+                </div>
+                <div class="stat-card quizzes">
+                    <div class="stat-icon"><i class="fas fa-tasks"></i></div>
+                    <div class="stat-value" id="total-quizzes">0</div>
+                    <div class="stat-label">Active Quizzes</div>
+                </div>
+                <div class="stat-card results">
+                    <div class="stat-icon"><i class="fas fa-chart-line"></i></div>
+                    <div class="stat-value" id="total-attempts">0</div>
+                    <div class="stat-label">Quiz Attempts</div>
+                </div>
+                <div class="stat-card progress">
+                    <div class="stat-icon"><i class="fas fa-trophy"></i></div>
+                    <div class="stat-value" id="avg-progress">0%</div>
+                    <div class="stat-label">Average Progress</div>
+                </div>
+            </div>
+            
+            <h3 style="margin-top: 2rem;">Recent Activity</h3>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Activity</th>
+                            <th>Subject</th>
+                            <th>Score</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recent-activity">
+                        <!-- Recent activity will be populated here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Students Management -->
+        <div class="admin-content" id="students-content" style="display: none;">
+            <h2>Student Management</h2>
+            <p>View and manage all registered students.</p>
+            
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Age</th>
+                            <th>Email</th>
+                            <th>Joined</th>
+                            <th>Progress</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="students-table-body">
+                        <!-- Students will be populated here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Quiz Results -->
+        <div class="admin-content" id="quiz-results-content" style="display: none;">
+            <h2>Quiz Results</h2>
+            <p>View quiz results for all subjects.</p>
+            
+            <div class="tabs">
+                <div class="tab active" data-subject="reading">Reading</div>
+                <div class="tab" data-subject="math">Math</div>
+                <div class="tab" data-subject="amharic">Amharic</div>
+                <div class="tab" data-subject="knowledge">General Knowledge</div>
+            </div>
+            
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Student Name</th>
+                            <th>Quiz Title</th>
+                            <th>Score</th>
+                            <th>Percentage</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="quiz-results-body">
+                        <!-- Quiz results will be populated here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Manage Quizzes -->
+        <div class="admin-content" id="quizzes-content" style="display: none;">
+            <h2>Manage Quizzes</h2>
+            <p>Create, edit, and manage quizzes for all subjects.</p>
+            
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                <div class="tabs">
+                    <div class="tab active" data-quiz-subject="reading">Reading</div>
+                    <div class="tab" data-quiz-subject="math">Math</div>
+                    <div class="tab" data-quiz-subject="amharic">Amharic</div>
+                    <div class="tab" data-quiz-subject="knowledge">General Knowledge</div>
+                </div>
+                <button class="btn btn-primary" id="create-quiz-btn">
+                    <i class="fas fa-plus"></i> Create New Quiz
+                </button>
+            </div>
+            
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Quiz Title</th>
+                            <th>Subject</th>
+                            <th>Questions</th>
+                            <th>Status</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="quizzes-body">
+                        <!-- Quizzes will be populated here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Admin Profile -->
+        <div class="admin-content" id="profile-content" style="display: none;">
+            <h2>Admin Profile</h2>
+            <p>Manage your admin account settings.</p>
+            
+            <div class="form-grid">
+                <div>
+                    <h3>Profile Information</h3>
+                    <form id="profile-form">
+                        <div class="form-group">
+                            <label for="admin-name">Full Name</label>
+                            <input type="text" id="admin-name" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="admin-email">Email Address</label>
+                            <input type="email" id="admin-email-input" class="form-control" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="admin-phone">Phone Number</label>
+                            <input type="tel" id="admin-phone" class="form-control">
+                        </div>
+                        <button type="submit" class="btn btn-primary">Update Profile</button>
+                    </form>
+                </div>
+                
+                <div>
+                    <h3>Change Password</h3>
+                    <form id="password-form">
+                        <div class="form-group">
+                            <label for="current-password">Current Password</label>
+                            <input type="password" id="current-password" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="new-password">New Password</label>
+                            <input type="password" id="new-password" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="confirm-password">Confirm New Password</label>
+                            <input type="password" id="confirm-password" class="form-control" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Change Password</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- All Modals -->
+    <!-- Quiz View Modal -->
+    <div class="modal" id="quiz-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-quiz-title">Quiz Details</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div id="quiz-details">
+                <!-- Quiz details will be populated here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiz Edit Modal -->
+    <div class="modal" id="edit-quiz-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Edit Quiz</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="edit-quiz-form">
+                <input type="hidden" id="edit-quiz-id">
+                <div class="form-group">
+                    <label for="edit-quiz-title">Quiz Title</label>
+                    <input type="text" id="edit-quiz-title" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="edit-quiz-subject">Subject</label>
+                    <select id="edit-quiz-subject" class="form-control" required>
+                        <option value="reading">Reading</option>
+                        <option value="math">Math</option>
+                        <option value="amharic">Amharic</option>
+                        <option value="knowledge">General Knowledge</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="edit-quiz-status">Status</label>
+                    <select id="edit-quiz-status" class="form-control" required>
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                    </select>
+                </div>
+                <div id="edit-questions-container">
+                    <!-- Questions will be populated here -->
+                </div>
+                <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                    <button type="button" class="btn btn-secondary" id="cancel-edit-quiz">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Quiz Creation Modal -->
+    <div class="modal" id="create-quiz-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Create New Quiz</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="create-quiz-form">
+                <div class="form-group">
+                    <label for="quiz-title">Quiz Title</label>
+                    <input type="text" id="quiz-title" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="quiz-subject">Subject</label>
+                    <select id="quiz-subject" class="form-control" required>
+                        <option value="">Select Subject</option>
+                        <option value="reading">Reading</option>
+                        <option value="math">Math</option>
+                        <option value="amharic">Amharic</option>
+                        <option value="knowledge">General Knowledge</option>
+                    </select>
+                </div>
+                <div id="questions-container">
+                    <!-- Questions will be added here -->
+                </div>
+                <button type="button" class="btn btn-secondary" id="add-question-btn">
+                    <i class="fas fa-plus"></i> Add Question
+                </button>
+                <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+                    <button type="submit" class="btn btn-primary">Create Quiz</button>
+                    <button type="button" class="btn btn-secondary" id="cancel-create-quiz">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Student Detail Modal -->
+    <div class="modal" id="student-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Student Details</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div id="student-details">
+                <!-- Student details will be populated here -->
+            </div>
+        </div>
+    </div>
+    
+    <!-- Edit Student Modal -->
+    <div class="modal" id="edit-student-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Edit Student</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="edit-student-form">
+                <input type="hidden" id="edit-student-id">
+                <div class="form-group">
+                    <label for="edit-student-name">Student Name</label>
+                    <input type="text" id="edit-student-name" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="edit-student-age">Age</label>
+                    <input type="number" id="edit-student-age" class="form-control" min="5" max="12" required>
+                </div>
+                <div class="form-group">
+                    <label for="edit-student-email">Email</label>
+                    <input type="email" id="edit-student-email" class="form-control" required>
+                </div>
+                <div style="display: flex; gap: 1rem;">
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                    <button type="button" class="btn btn-secondary" id="cancel-edit-student">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+   <script>
+
+       // Firebase configuration
+const firebaseConfig = {
+    apiKey: "AIzaSyCdBKJRf3txDt8LQLgKvL9UNUWV7iHw6Bk",
+    authDomain: "brightminds-learninghub.firebaseapp.com",
+    projectId: "brightminds-learninghub",
+    storageBucket: "brightminds-learninghub.appspot.com",
+    messagingSenderId: "598495988704",
+    appId: "1:598495988704:web:5775a73d65e7380fafb985",
+    measurementId: "G-2Z74X8ZVVJ"
+};
+
+// Initialize Firebase
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// Global variables
+let currentUser = null;
+let currentSubject = 'reading';
+let currentQuizSubject = 'reading';
+let questionCount = 0;
+let editingQuizId = null;
+let studentsData = [];
+let quizzesData = [];
+
+// Quiz title options based on subject
+const quizTitleOptions = {
+    reading: ["Alphabet Recognition", "Word Formation", "Reading Comprehension", "Vocabulary"],
+    math: ["Addition", "Subtraction", "Multiplication", "Division", "Shapes", "Counting"],
+    amharic: ["Alphabet", "Basic Words", "Sentence Formation", "Reading Practice"],
+    knowledge: ["Animals", "Plants", "Science", "Geography", "History"]
+};
+
+// DOM Elements
+const navLinks = document.querySelectorAll('.admin-nav a');
+const contentSections = document.querySelectorAll('.admin-content');
+const toast = document.getElementById('toast');
+
+// Check authentication state
+auth.onAuthStateChanged(function(user) {
+    if (user) {
+        currentUser = user;
+        document.getElementById('admin-welcome').textContent = `Welcome, ${user.email.split('@')[0]}`;
+        document.getElementById('admin-email').textContent = user.email;
+        document.getElementById('admin-email-input').value = user.email;
+        document.getElementById('user-avatar').textContent = user.email.charAt(0).toUpperCase();
+        
+        // Verify user is an admin
+        db.collection('users').doc(user.uid).get()
+            .then((doc) => {
+                if (doc.exists) {
+                    const userData = doc.data();
+                    if (userData.role !== 'admin') {
+                        showToast('Access denied. Admin privileges required.', 'error');
+                        setTimeout(() => {
+                            auth.signOut();
+                            window.location.href = '../index.html';
+                        }, 2000);
+                    } else {
+                        // Load admin profile data
+                        document.getElementById('admin-name').value = userData.name || '';
+                        document.getElementById('admin-phone').value = userData.phone || '';
+                        
+                        // Load initial data
+                        loadDashboardData();
+                        loadStudents();
+                        loadQuizResults('reading');
+                        loadQuizzes('reading');
+                        initializeEventListeners();
+                    }
+                } else {
+                    showToast('User data not found', 'error');
+                    setTimeout(() => {
+                        auth.signOut();
+                        window.location.href = '../index.html';
+                    }, 2000);
+                }
+            })
+            .catch((error) => {
+                console.error('Error verifying admin status:', error);
+                showToast('Error verifying admin status', 'error');
+                setTimeout(() => {
+                    auth.signOut();
+                    window.location.href = '../index.html';
+                }, 2000);
+            });
+    } else {
+        window.location.href = "../index.html";
+    }
+});
+
+// Show toast notification
+function showToast(message, type = 'success') {
+    toast.textContent = message;
+    toast.className = 'toast';
+    toast.classList.add(type);
+    toast.classList.add('show');
+    
+    setTimeout(() => {
+        toast.classList.remove('show');
+    }, 3000);
+}
+
+// Initialize all event listeners
+function initializeEventListeners() {
+    // Navigation
+    navLinks.forEach(link => {
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            
+            if (this.id === 'logout') {
+                if (confirm('Are you sure you want to logout?')) {
+                    auth.signOut();
+                }
+                return;
+            }
+            
+            // Update active link
+            navLinks.forEach(l => l.classList.remove('active'));
+            this.classList.add('active');
+            
+            // Show corresponding content
+            const tab = this.getAttribute('data-tab');
+            contentSections.forEach(section => {
+                section.style.display = 'none';
+            });
+            document.getElementById(`${tab}-content`).style.display = 'block';
+            
+            // Load data for the tab if needed
+            if (tab === 'dashboard') {
+                loadDashboardData();
+            } else if (tab === 'students') {
+                loadStudents();
+            } else if (tab === 'quiz-results') {
+                loadQuizResults(currentSubject);
+            } else if (tab === 'quizzes') {
+                loadQuizzes(currentQuizSubject);
+            }
+        });
+    });
+
+    // Subject tabs for quiz results
+    const resultsTabs = document.querySelectorAll('#quiz-results-content .tab');
+    resultsTabs.forEach(tab => {
+        tab.addEventListener('click', function() {
+            resultsTabs.forEach(t => t.classList.remove('active'));
+            this.classList.add('active');
+            
+            currentSubject = this.getAttribute('data-subject');
+            loadQuizResults(currentSubject);
+        });
+    });
+    
+    // Subject tabs for quizzes
+    const quizTabs = document.querySelectorAll('#quizzes-content .tab');
+    quizTabs.forEach(tab => {
+        tab.addEventListener('click', function() {
+            quizTabs.forEach(t => t.classList.remove('active'));
+            this.classList.add('active');
+            
+            currentQuizSubject = this.getAttribute('data-quiz-subject');
+            loadQuizzes(currentQuizSubject);
+        });
+    });
+
+    // Modal close buttons
+    document.querySelectorAll('.close-modal').forEach(btn => {
+        btn.addEventListener('click', closeAllModals);
+    });
+
+    // Close modal when clicking outside
+    window.addEventListener('click', function(e) {
+        if (e.target.classList.contains('modal')) {
+            closeAllModals();
+        }
+    });
+
+    // Create quiz button
+    document.getElementById('create-quiz-btn').addEventListener('click', function() {
+        document.getElementById('create-quiz-modal').style.display = 'flex';
+        resetQuizForm();
+    });
+
+    // Cancel quiz creation
+    document.getElementById('cancel-create-quiz').addEventListener('click', function() {
+        document.getElementById('create-quiz-modal').style.display = 'none';
+    });
+
+    // Cancel quiz edit
+    document.getElementById('cancel-edit-quiz').addEventListener('click', function() {
+        document.getElementById('edit-quiz-modal').style.display = 'none';
+    });
+
+    // Cancel student edit
+    document.getElementById('cancel-edit-student').addEventListener('click', function() {
+        document.getElementById('edit-student-modal').style.display = 'none';
+    });
+
+    // Add question button
+    document.getElementById('add-question-btn').addEventListener('click', addQuestion);
+
+    // Quiz form submissions
+    document.getElementById('create-quiz-form').addEventListener('submit', saveQuiz);
+    document.getElementById('edit-quiz-form').addEventListener('submit', updateQuiz);
+
+    // Profile form submissions
+    document.getElementById('profile-form').addEventListener('submit', updateProfile);
+    document.getElementById('password-form').addEventListener('submit', changePassword);
+
+    // Student form submission
+    document.getElementById('edit-student-form').addEventListener('submit', saveStudentChanges);
+
+    // Subject change for quiz form
+    document.getElementById('quiz-subject').addEventListener('change', updateQuizTitleOptions);
+}
+
+// Close all modals
+function closeAllModals() {
+    document.querySelectorAll('.modal').forEach(modal => {
+        modal.style.display = 'none';
+    });
+}
+
+// Update quiz title options based on subject
+function updateQuizTitleOptions() {
+    const subjectSelect = document.getElementById('quiz-subject');
+    const titleSelect = document.getElementById('quiz-title');
+    const subject = subjectSelect.value;
+    
+    titleSelect.innerHTML = '';
+    
+    if (subject && quizTitleOptions[subject]) {
+        quizTitleOptions[subject].forEach(title => {
+            const option = document.createElement('option');
+            option.value = title.toLowerCase().replace(/\s+/g, '-');
+            option.textContent = title;
+            titleSelect.appendChild(option);
+        });
+    } else {
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = 'First select a subject';
+        titleSelect.appendChild(option);
+    }
+}
+
+// Load dashboard data
+function loadDashboardData() {
+    // Load student count
+    db.collection('users').where('role', '==', 'child').get()
+        .then(snapshot => {
+            document.getElementById('total-students').textContent = snapshot.size;
+        })
+        .catch(error => {
+            console.error('Error loading student count:', error);
+        });
+    
+    // Load quiz count
+    db.collection('quizzes').get()
+        .then(snapshot => {
+            document.getElementById('total-quizzes').textContent = snapshot.size;
+        })
+        .catch(error => {
+            console.error('Error loading quiz count:', error);
+        });
+    
+    // Load quiz attempts count
+    db.collection('quizAttempts').get()
+        .then(snapshot => {
+            document.getElementById('total-attempts').textContent = snapshot.size;
+        })
+        .catch(error => {
+            console.error('Error loading attempts count:', error);
+        });
+    
+    // Load recent activity
+    loadRecentActivity();
+}
+
+// Load recent activity
+function loadRecentActivity() {
+    const activityBody = document.getElementById('recent-activity');
+    activityBody.innerHTML = '<tr><td colspan="5" style="text-align: center;">Loading...</td></tr>';
+    
+    db.collection('quizAttempts')
+        .orderBy('timestamp', 'desc')
+        .limit(10)
+        .get()
+        .then(snapshot => {
+            activityBody.innerHTML = '';
+            
+            if (snapshot.empty) {
+                activityBody.innerHTML = '<tr><td colspan="5" style="text-align: center;">No recent activity</td></tr>';
+                return;
+            }
+            
+            const userPromises = [];
+            snapshot.forEach(doc => {
+                const attempt = doc.data();
+                userPromises.push(
+                    db.collection('users').doc(attempt.userId).get()
+                        .then(userDoc => {
+                            if (userDoc.exists) {
+                                const user = userDoc.data();
+                                const userName = user.firstName && user.lastName ? 
+                                    `${user.firstName} ${user.lastName}` : user.firstName || user.lastName || 'Unknown';
+                                
+                                const tr = document.createElement('tr');
+                                const attemptDate = attempt.timestamp ? 
+                                    new Date(attempt.timestamp.seconds * 1000).toLocaleDateString() : 'N/A';
+                                
+                                tr.innerHTML = `
+                                    <td>${userName}</td>
+                                    <td>Completed ${attempt.quizTitle || 'quiz'}</td>
+                                    <td>${attempt.subject || 'N/A'}</td>
+                                    <td>${attempt.score}/${attempt.totalQuestions}</td>
+                                    <td>${attemptDate}</td>
+                                `;
+                                
+                                activityBody.appendChild(tr);
+                            }
+                        })
+                );
+            });
+            
+            Promise.all(userPromises).then(() => {
+                calculateAverageProgress();
+            });
+        })
+        .catch(error => {
+            console.error('Error loading recent activity:', error);
+            activityBody.innerHTML = '<tr><td colspan="5" style="text-align: center;">Error loading activity</td></tr>';
+        });
+}
+
+// Calculate average progress
+function calculateAverageProgress() {
+    db.collection('users').where('role', '==', 'child').get()
+        .then(snapshot => {
+            let totalProgress = 0;
+            let studentCount = 0;
+            
+            snapshot.forEach(doc => {
+                const student = doc.data();
+                const progress = (student.readingProgress || 0 + student.mathProgress || 0 + 
+                                 student.amharicProgress || 0 + student.knowledgeProgress || 0) / 4;
+                totalProgress += progress;
+                studentCount++;
+            });
+            
+            const avgProgress = studentCount > 0 ? Math.round(totalProgress / studentCount) : 0;
+            document.getElementById('avg-progress').textContent = `${avgProgress}%`;
+        })
+        .catch(error => {
+            console.error('Error calculating average progress:', error);
+        });
+}
+
+// Load students from Firestore
+function loadStudents() {
+    const studentsTableBody = document.getElementById('students-table-body');
+    studentsTableBody.innerHTML = '<tr><td colspan="6" style="text-align: center;">Loading students...</td></tr>';
+    
+    db.collection('users')
+        .where('role', '==', 'child')
+        .get()
+        .then(querySnapshot => {
+            studentsTableBody.innerHTML = '';
+            studentsData = [];
+            
+            if (querySnapshot.empty) {
+                studentsTableBody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No students found</td></tr>';
+                return;
+            }
+            
+            querySnapshot.forEach(doc => {
+                const student = { id: doc.id, ...doc.data() };
+                studentsData.push(student);
+                
+                const tr = document.createElement('tr');
+                const joinedDate = student.createdAt ? 
+                    new Date(student.createdAt.seconds * 1000).toLocaleDateString() : 'N/A';
+                
+                const studentName = student.firstName && student.lastName ? 
+                    `${student.firstName} ${student.lastName}` : student.firstName || student.lastName || 'N/A';
+                
+                tr.innerHTML = `
+                    <td>${studentName}</td>
+                    <td>${student.age || 'N/A'}</td>
+                    <td>${student.email || 'N/A'}</td>
+                    <td>${joinedDate}</td>
+                    <td>
+                        <div class="progress-container">
+                            <div class="progress-bar" style="width: ${student.readingProgress || 0}%"></div>
+                        </div>
+                        ${student.readingProgress || 0}%
+                    </td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="btn btn-info btn-sm view-student-btn" data-id="${doc.id}">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="btn btn-primary btn-sm edit-student-btn" data-id="${doc.id}">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn btn-warning btn-sm delete-student-btn" data-id="${doc.id}">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                
+                studentsTableBody.appendChild(tr);
+            });
+            
+            // Add event listeners to action buttons
+            document.querySelectorAll('.view-student-btn').forEach(btn => {
+                btn.addEventListener('click', () => viewStudent(btn.getAttribute('data-id')));
+            });
+            
+            document.querySelectorAll('.edit-student-btn').forEach(btn => {
+                btn.addEventListener('click', () => editStudent(btn.getAttribute('data-id')));
+            });
+            
+            document.querySelectorAll('.delete-student-btn').forEach(btn => {
+                btn.addEventListener('click', () => deleteStudent(btn.getAttribute('data-id')));
+            });
+        })
+        .catch(error => {
+            console.error('Error loading students: ', error);
+            studentsTableBody.innerHTML = '<tr><td colspan="6" style="text-align: center;">Error loading students</td></tr>';
+        });
+}
+
+// View student details
+function viewStudent(studentId) {
+    const student = studentsData.find(s => s.id === studentId);
+    if (student) {
+        const joinedDate = student.createdAt ? 
+            new Date(student.createdAt.seconds * 1000).toLocaleDateString() : 'N/A';
+        
+        const studentName = student.firstName && student.lastName ? 
+            `${student.firstName} ${student.lastName}` : student.firstName || student.lastName || 'N/A';
+        
+        document.getElementById('student-details').innerHTML = `
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+                <div>
+                    <h4>Student Information</h4>
+                    <p><strong>Name:</strong> ${studentName}</p>
+                    <p><strong>Age:</strong> ${student.age || 'N/A'}</p>
+                    <p><strong>Email:</strong> ${student.email || 'N/A'}</p>
+                    <p><strong>Joined:</strong> ${joinedDate}</p>
+                </div>
+                <div>
+                    <h4>Progress Overview</h4>
+                    <p><strong>Reading:</strong> ${student.readingProgress || 0}%</p>
+                    <div class="progress-container" style="width: 100%;">
+                        <div class="progress-bar" style="width: ${student.readingProgress || 0}%"></div>
+                    </div>
+                    
+                    <p><strong>Math:</strong> ${student.mathProgress || 0}%</p>
+                    <div class="progress-container" style="width: 100%;">
+                        <div class="progress-bar" style="width: ${student.mathProgress || 0}%"></div>
+                    </div>
+                    
+                    <p><strong>Amharic:</strong> ${student.amharicProgress || 0}%</p>
+                    <div class="progress-container" style="width: 100%;">
+                        <div class="progress-bar" style="width: ${student.amharicProgress || 0}%"></div>
+                    </div>
+                    
+                    <p><strong>General Knowledge:</strong> ${student.knowledgeProgress || 0}%</p>
+                    <div class="progress-container" style="width: 100%;">
+                        <div class="progress-bar" style="width: ${student.knowledgeProgress || 0}%"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div style="margin-top: 2rem;">
+                <button class="btn btn-primary" onclick="editStudent('${studentId}')">
+                    <i class="fas fa-edit"></i> Edit Student
+                </button>
+            </div>
+        `;
+        
+        document.getElementById('student-modal').style.display = 'flex';
+    }
+}
+
+// Edit student
+function editStudent(studentId) {
+    const student = studentsData.find(s => s.id === studentId);
+    if (student) {
+        document.getElementById('edit-student-id').value = studentId;
+        document.getElementById('edit-student-name').value = 
+            student.firstName && student.lastName ? 
+            `${student.firstName} ${student.lastName}` : student.firstName || student.lastName || '';
+        document.getElementById('edit-student-age').value = student.age || '';
+        document.getElementById('edit-student-email').value = student.email || '';
+        
+        document.getElementById('student-modal').style.display = 'none';
+        document.getElementById('edit-student-modal').style.display = 'flex';
+    }
+}
+
+// Save student changes
+function saveStudentChanges(e) {
+    e.preventDefault();
+    
+    const studentId = document.getElementById('edit-student-id').value;
+    const studentName = document.getElementById('edit-student-name').value.trim();
+    const studentAge = document.getElementById('edit-student-age').value;
+    const studentEmail = document.getElementById('edit-student-email').value.trim();
+    
+    if (!studentName) {
+        showToast('Please enter a student name', 'error');
+        return;
+    }
+    
+    if (!studentAge || studentAge < 5 || studentAge > 12) {
+        showToast('Please enter a valid age between 5 and 12', 'error');
+        return;
+    }
+    
+    if (!studentEmail) {
+        showToast('Please enter a valid email', 'error');
+        return;
+    }
+    
+    // Split the name into first and last name
+    const nameParts = studentName.split(' ');
+    const firstName = nameParts[0];
+    const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : '';
+    
+    // Update the student in Firestore
+    db.collection('users').doc(studentId).update({
+        firstName: firstName,
+        lastName: lastName,
+        age: parseInt(studentAge),
+        email: studentEmail
+    })
+    .then(() => {
+        showToast('Student updated successfully!');
+        document.getElementById('edit-student-modal').style.display = 'none';
+        loadStudents();
+    })
+    .catch(error => {
+        console.error('Error updating student: ', error);
+        showToast('Error updating student: ' + error.message, 'error');
+    });
+}
+
+// Delete student
+function deleteStudent(studentId) {
+    if (confirm('Are you sure you want to delete this student? This action cannot be undone.')) {
+        db.collection('users').doc(studentId).delete()
+            .then(() => {
+                showToast('Student deleted successfully');
+                loadStudents();
+            })
+            .catch(error => {
+                console.error('Error deleting student: ', error);
+                showToast('Error deleting student', 'error');
+            });
+    }
+}
+function loadQuizResults(subject) {
+    const quizResultsBody = document.getElementById('quiz-results-body');
+    quizResultsBody.innerHTML = '<tr><td colspan="6" style="text-align: center;"><div class="loading"></div> Loading quiz results...</td></tr>';
+    
+    // First, check if quizAttempts collection exists and has data
+    db.collection("quizAttempts").limit(1).get()
+        .then(snapshot => {
+            if (snapshot.empty) {
+                quizResultsBody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #666;">No quiz attempts recorded yet. Students need to complete quizzes first.</td></tr>';
+                return;
+            }
+            
+            // If we have data, proceed with the query
+            let query = db.collection("quizAttempts");
+            
+            // Only add subject filter if we have data for that subject
+            query = query.where("subject", "==", subject);
+            
+            return query.orderBy("timestamp", "desc").get();
+        })
+        .then(querySnapshot => {
+            quizResultsBody.innerHTML = '';
+            
+            if (!querySnapshot || querySnapshot.empty) {
+                quizResultsBody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #666;">No quiz results found for ' + subject + ' yet.</td></tr>';
+                return;
+            }
+            
+            const attempts = [];
+            const userIds = new Set();
+            
+            // Collect attempts and user IDs
+            querySnapshot.forEach(doc => {
+                const attempt = { id: doc.id, ...doc.data() };
+                attempts.push(attempt);
+                userIds.add(attempt.userId);
+            });
+            
+            // Get all users at once
+            const userPromises = Array.from(userIds).map(userId => 
+                db.collection("users").doc(userId).get()
+            );
+            
+            return Promise.all(userPromises).then(userDocs => {
+                const usersMap = {};
+                userDocs.forEach(doc => {
+                    if (doc.exists) {
+                        usersMap[doc.id] = doc.data();
+                    }
+                });
+                
+                // Display results smoothly
+                attempts.forEach(attempt => {
+                    const user = usersMap[attempt.userId];
+                    if (user) {
+                        const tr = document.createElement('tr');
+                        tr.style.opacity = '0';
+                        tr.style.transform = 'translateY(20px)';
+                        tr.style.transition = 'all 0.3s ease';
+                        
+                        const userName = user.firstName || user.lastName ? 
+                            `${user.firstName || ''} ${user.lastName || ''}`.trim() : 'Unknown Student';
+                        
+                        const attemptDate = attempt.timestamp ? 
+                            new Date(attempt.timestamp.seconds * 1000).toLocaleDateString() : 'N/A';
+                        
+                        // Safe percentage calculation
+                        const score = attempt.score || 0;
+                        const totalQuestions = attempt.totalQuestions || 1;
+                        const percentage = ((score / totalQuestions) * 100).toFixed(1);
+                        
+                        tr.innerHTML = `
+                            <td>${userName}</td>
+                            <td>${attempt.quizTitle || 'Quiz'}</td>
+                            <td>${score}/${totalQuestions}</td>
+                            <td>
+                                <span style="color: ${percentage >= 70 ? 'var(--success)' : percentage >= 50 ? 'var(--warning)' : 'var(--error)'}">
+                                    ${percentage}%
+                                </span>
+                            </td>
+                            <td>${attemptDate}</td>
+                            <td>
+                                <button class="btn btn-info btn-sm view-attempt-btn" data-id="${attempt.id}">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </td>
+                        `;
+                        
+                        quizResultsBody.appendChild(tr);
+                        
+                        // Animate row appearance
+                        setTimeout(() => {
+                            tr.style.opacity = '1';
+                            tr.style.transform = 'translateY(0)';
+                        }, 50);
+                    }
+                });
+                
+                // Add event listeners after DOM is updated
+                setTimeout(() => {
+                    document.querySelectorAll('.view-attempt-btn').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            e.preventDefault();
+                            viewQuizAttempt(btn.getAttribute('data-id'));
+                        });
+                    });
+                }, 100);
+            });
+        })
+        .catch(error => {
+            console.error('Error loading quiz results:', error);
+            
+            if (error.code === 'failed-precondition') {
+                // If we need an index, show helpful message
+                quizResultsBody.innerHTML = `
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: #666;">
+                            <p>Database index required for sorting.</p>
+                            <p>Displaying unsorted results...</p>
+                        </td>
+                    </tr>
+                `;
+                
+                // Try without ordering
+                return loadQuizResultsWithoutOrder(subject);
+            } else if (error.code === 'permission-denied') {
+                quizResultsBody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #666;">Permission denied. Please check database rules.</td></tr>';
+            } else {
+                quizResultsBody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #666;">Error loading results. Please try again.</td></tr>';
+            }
+        });
+}
+
+// Fallback function without ordering
+function loadQuizResultsWithoutOrder(subject) {
+    const quizResultsBody = document.getElementById('quiz-results-body');
+    
+    db.collection("quizAttempts")
+        .where("subject", "==", subject)
+        .get()
+        .then(querySnapshot => {
+            quizResultsBody.innerHTML = '';
+            
+            if (querySnapshot.empty) {
+                quizResultsBody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #666;">No quiz results found.</td></tr>';
+                return;
+            }
+            
+            const attempts = [];
+            querySnapshot.forEach(doc => {
+                attempts.push({ id: doc.id, ...doc.data() });
+            });
+            
+            // Sort manually by timestamp if available
+            attempts.sort((a, b) => {
+                const timeA = a.timestamp ? a.timestamp.seconds : 0;
+                const timeB = b.timestamp ? b.timestamp.seconds : 0;
+                return timeB - timeA; // Descending order
+            });
+            
+            // Process and display attempts
+            processAndDisplayAttempts(attempts);
+        })
+        .catch(error => {
+            console.error('Error in fallback loading:', error);
+            quizResultsBody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #666;">Unable to load results.</td></tr>';
+        });
+}
+
+// Process and display attempts efficiently
+function processAndDisplayAttempts(attempts) {
+    const quizResultsBody = document.getElementById('quiz-results-body');
+    const userIds = new Set(attempts.map(attempt => attempt.userId));
+    
+    // Get user data in batch
+    const userPromises = Array.from(userIds).map(userId => 
+        db.collection("users").doc(userId).get()
+    );
+    
+    Promise.all(userPromises).then(userDocs => {
+        const usersMap = {};
+        userDocs.forEach(doc => {
+            if (doc.exists) usersMap[doc.id] = doc.data();
+        });
+        
+        // Display with smooth animation
+        attempts.forEach((attempt, index) => {
+            const user = usersMap[attempt.userId];
+            if (user) {
+                const tr = document.createElement('tr');
+                tr.style.opacity = '0';
+                tr.style.transform = 'translateY(10px)';
+                tr.style.transition = `all 0.3s ease ${index * 50}ms`;
+                
+                const userName = user.firstName || user.lastName ? 
+                    `${user.firstName || ''} ${user.lastName || ''}`.trim() : 'Unknown Student';
+                
+                const attemptDate = attempt.timestamp ? 
+                    new Date(attempt.timestamp.seconds * 1000).toLocaleDateString() : 'N/A';
+                
+                const score = attempt.score || 0;
+                const totalQuestions = attempt.totalQuestions || 1;
+                const percentage = ((score / totalQuestions) * 100).toFixed(1);
+                
+                tr.innerHTML = `
+                    <td>${userName}</td>
+                    <td>${attempt.quizTitle || 'Quiz'}</td>
+                    <td>${score}/${totalQuestions}</td>
+                    <td>
+                        <span style="color: ${percentage >= 70 ? 'var(--success)' : percentage >= 50 ? 'var(--warning)' : 'var(--error)'}; font-weight: bold;">
+                            ${percentage}%
+                        </span>
+                    </td>
+                    <td>${attemptDate}</td>
+                    <td>
+                        <button class="btn btn-info btn-sm view-attempt-btn" data-id="${attempt.id}">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </td>
+                `;
+                
+                quizResultsBody.appendChild(tr);
+                
+                // Animate in
+                setTimeout(() => {
+                    tr.style.opacity = '1';
+                    tr.style.transform = 'translateY(0)';
+                }, index * 50);
+            }
+        });
+        
+        // Add event listeners
+        setTimeout(() => {
+            document.querySelectorAll('.view-attempt-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    viewQuizAttempt(btn.getAttribute('data-id'));
+                });
+            });
+        }, attempts.length * 50 + 100);
+    });
+}
+
+// Simple and efficient view attempt function
+function viewQuizAttempt(attemptId) {
+    const modal = document.getElementById('quiz-modal');
+    const detailsDiv = document.getElementById('quiz-details');
+    
+    detailsDiv.innerHTML = '<div style="text-align: center; padding: 2rem;"><div class="loading"></div><p>Loading attempt details...</p></div>';
+    modal.style.display = 'flex';
+    
+    db.collection("quizAttempts").doc(attemptId).get()
+        .then(doc => {
+            if (!doc.exists) {
+                detailsDiv.innerHTML = '<p>Attempt not found.</p>';
+                return;
+            }
+            
+            const attempt = doc.data();
+            
+            // Get user info
+            return db.collection("users").doc(attempt.userId).get().then(userDoc => {
+                const user = userDoc.data();
+                const userName = user.firstName || user.lastName ? 
+                    `${user.firstName || ''} ${user.lastName || ''}`.trim() : 'Unknown Student';
+                
+                const score = attempt.score || 0;
+                const totalQuestions = attempt.totalQuestions || 1;
+                const percentage = ((score / totalQuestions) * 100).toFixed(1);
+                const attemptDate = attempt.timestamp ? 
+                    new Date(attempt.timestamp.seconds * 1000).toLocaleString() : 'N/A';
+                
+                let html = `
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                        <div>
+                            <h4>Student Information</h4>
+                            <p><strong>Name:</strong> ${userName}</p>
+                            <p><strong>Quiz:</strong> ${attempt.quizTitle || 'Unknown'}</p>
+                            <p><strong>Subject:</strong> ${attempt.subject || 'Unknown'}</p>
+                        </div>
+                        <div>
+                            <h4>Results</h4>
+                            <p><strong>Score:</strong> ${score}/${totalQuestions}</p>
+                            <p><strong>Percentage:</strong> <span style="color: ${percentage >= 70 ? 'var(--success)' : percentage >= 50 ? 'var(--warning)' : 'var(--error)'}">${percentage}%</span></p>
+                            <p><strong>Date:</strong> ${attemptDate}</p>
+                        </div>
+                    </div>
+                `;
+                
+                if (attempt.questions && attempt.questions.length > 0) {
+                    html += `<h4>Question Details</h4>`;
+                    attempt.questions.forEach((q, i) => {
+                        html += `
+                            <div style="padding: 1rem; margin: 0.5rem 0; background: #f8f9fa; border-radius: 5px;">
+                                <p><strong>Q${i + 1}:</strong> ${q.text || 'No question'}</p>
+                                <p><strong>Answer:</strong> ${q.userAnswer || 'Not answered'} ${q.isCorrect ? '✓' : '✗'}</p>
+                            </div>
+                        `;
+                    });
+                }
+                
+                detailsDiv.innerHTML = html;
+            });
+        })
+        .catch(error => {
+            console.error('Error loading attempt:', error);
+            detailsDiv.innerHTML = '<p>Error loading attempt details.</p>';
+        });
+}
+
+// Update the subject tabs event listener
+document.querySelectorAll('#quiz-results-content .tab').forEach(tab => {
+    tab.addEventListener('click', function() {
+        // Remove active class from all tabs
+        document.querySelectorAll('#quiz-results-content .tab').forEach(t => {
+            t.classList.remove('active');
+        });
+        
+        // Add active class to clicked tab
+        this.classList.add('active');
+        
+        // Get subject and load results
+        currentSubject = this.getAttribute('data-subject');
+        loadQuizResults(currentSubject);
+    });
+});
+
+
+// Load quizzes
+function loadQuizzes(subject) {
+    const quizzesBody = document.getElementById('quizzes-body');
+    quizzesBody.innerHTML = '<tr><td colspan="6" style="text-align: center;">Loading quizzes...</td></tr>';
+    
+    db.collection('quizzes')
+        .where('subject', '==', subject)
+        .get()
+        .then(querySnapshot => {
+            quizzesBody.innerHTML = '';
+            quizzesData = [];
+            
+            if (querySnapshot.empty) {
+                quizzesBody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No quizzes found</td></tr>';
+                return;
+            }
+            
+            querySnapshot.forEach(doc => {
+                const quiz = { id: doc.id, ...doc.data() };
+                quizzesData.push(quiz);
+                
+                const tr = document.createElement('tr');
+                const createdDate = quiz.createdAt ? 
+                    new Date(quiz.createdAt.seconds * 1000).toLocaleDateString() : 'N/A';
+                
+                tr.innerHTML = `
+                    <td>${quiz.title || 'Untitled Quiz'}</td>
+                    <td>${quiz.subject ? quiz.subject.charAt(0).toUpperCase() + quiz.subject.slice(1) : 'No subject'}</td>
+                    <td>${quiz.questions ? quiz.questions.length : 0}</td>
+                    <td>
+                        <span class="badge ${quiz.status === 'active' ? 'badge-success' : 'badge-secondary'}">
+                            ${quiz.status || 'active'}
+                        </span>
+                    </td>
+                    <td>${createdDate}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="btn btn-info btn-sm view-quiz-btn" data-id="${doc.id}">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="btn btn-primary btn-sm edit-quiz-btn" data-id="${doc.id}">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn btn-warning btn-sm delete-quiz-btn" data-id="${doc.id}">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                
+                quizzesBody.appendChild(tr);
+            });
+            
+            // Add event listeners to action buttons
+            document.querySelectorAll('.view-quiz-btn').forEach(btn => {
+                btn.addEventListener('click', () => viewQuiz(btn.getAttribute('data-id')));
+            });
+            
+            document.querySelectorAll('.edit-quiz-btn').forEach(btn => {
+                btn.addEventListener('click', () => editQuiz(btn.getAttribute('data-id')));
+            });
+            
+            document.querySelectorAll('.delete-quiz-btn').forEach(btn => {
+                btn.addEventListener('click', () => deleteQuiz(btn.getAttribute('data-id')));
+            });
+        })
+        .catch(error => {
+            console.error('Error loading quizzes:', error);
+            quizzesBody.innerHTML = '<tr><td colspan="6" style="text-align: center;">Error loading quizzes</td></tr>';
+        });
+}
+
+// View quiz details
+function viewQuiz(quizId) {
+    const quiz = quizzesData.find(q => q.id === quizId);
+    if (quiz) {
+        document.getElementById('modal-quiz-title').textContent = quiz.title || 'Quiz Details';
+        
+        let quizHTML = `
+            <div class="quiz-content">
+                <p><strong>Subject:</strong> ${quiz.subject ? quiz.subject.charAt(0).toUpperCase() + quiz.subject.slice(1) : 'Not specified'}</p>
+                <p><strong>Status:</strong> ${quiz.status || 'active'}</p>
+                <p><strong>Number of Questions:</strong> ${quiz.questions ? quiz.questions.length : 0}</p>
+                <p><strong>Created:</strong> ${quiz.createdAt ? new Date(quiz.createdAt.seconds * 1000).toLocaleDateString() : 'N/A'}</p>
+                <hr>
+        `;
+        
+        if (quiz.questions && quiz.questions.length > 0) {
+            quiz.questions.forEach((question, index) => {
+                quizHTML += `
+                    <div class="quiz-question">
+                        <div class="question-text">${index + 1}. ${question.text}</div>
+                        <div class="quiz-options">
+                `;
+                
+                const optionKeys = ['a', 'b', 'c', 'd'];
+                optionKeys.forEach(key => {
+                    if (question.options[key]) {
+                        const isCorrect = key === question.correctAnswer;
+                        quizHTML += `
+                            <div class="${isCorrect ? 'correct-answer' : ''}">
+                                ${key.toUpperCase()}) ${question.options[key]} ${isCorrect ? '✓ Correct Answer' : ''}
+                            </div>
+                        `;
+                    }
+                });
+                
+                quizHTML += `
+                        </div>
+                    </div>
+                `;
+            });
+        } else {
+            quizHTML += '<p>No questions available for this quiz.</p>';
+        }
+        
+        quizHTML += '</div>';
+        document.getElementById('quiz-details').innerHTML = quizHTML;
+        document.getElementById('quiz-modal').style.display = 'flex';
+    }
+}
+
+// Edit quiz
+function editQuiz(quizId) {
+    const quiz = quizzesData.find(q => q.id === quizId);
+    if (quiz) {
+        editingQuizId = quizId;
+        document.getElementById('edit-quiz-id').value = quizId;
+        document.getElementById('edit-quiz-title').value = quiz.title || '';
+        document.getElementById('edit-quiz-subject').value = quiz.subject || 'reading';
+        document.getElementById('edit-quiz-status').value = quiz.status || 'active';
+        
+        // Load questions
+        const questionsContainer = document.getElementById('edit-questions-container');
+        questionsContainer.innerHTML = '';
+        
+        if (quiz.questions && quiz.questions.length > 0) {
+            quiz.questions.forEach((question, index) => {
+                addQuestionToEditForm(question, index + 1);
+            });
+        } else {
+            addQuestionToEditForm(null, 1);
+        }
+        
+        document.getElementById('edit-quiz-modal').style.display = 'flex';
+    }
+}
+
+// Add question to edit form
+function addQuestionToEditForm(question, number) {
+    const questionsContainer = document.getElementById('edit-questions-container');
+    const questionId = `edit-question-${number}`;
+    
+    const questionDiv = document.createElement('div');
+    questionDiv.className = 'question-container';
+    questionDiv.id = questionId;
+    
+    const questionText = question ? question.text : '';
+    const options = question ? question.options : { a: '', b: '', c: '', d: '' };
+    const correctAnswer = question ? question.correctAnswer : 'a';
+    
+    questionDiv.innerHTML = `
+        <div class="question-header">
+            <h4>Question ${number}</h4>
+            <button type="button" class="btn btn-warning btn-sm remove-question-btn" data-question="${questionId}">
+                <i class="fas fa-trash"></i> Remove
+            </button>
+        </div>
+        <div class="form-group">
+            <label>Question Text</label>
+            <textarea class="form-control question-text" required>${questionText}</textarea>
+        </div>
+        
+        <div class="form-group">
+            <label>Options</label>
+            <div class="option-row">
+                <span class="option-letter">A)</span>
+                <input type="text" class="form-control" value="${options.a || ''}" placeholder="Option A" required>
+                <input type="radio" name="edit-correct-${number}" value="a" ${correctAnswer === 'a' ? 'checked' : ''} required> Correct
+            </div>
+            <div class="option-row">
+                <span class="option-letter">B)</span>
+                <input type="text" class="form-control" value="${options.b || ''}" placeholder="Option B" required>
+                <input type="radio" name="edit-correct-${number}" value="b" ${correctAnswer === 'b' ? 'checked' : ''}> Correct
+            </div>
+            <div class="option-row">
+                <span class="option-letter">C)</span>
+                <input type="text" class="form-control" value="${options.c || ''}" placeholder="Option C">
+                <input type="radio" name="edit-correct-${number}" value="c" ${correctAnswer === 'c' ? 'checked' : ''}> Correct
+            </div>
+            <div class="option-row">
+                <span class="option-letter">D)</span>
+                <input type="text" class="form-control" value="${options.d || ''}" placeholder="Option D">
+                <input type="radio" name="edit-correct-${number}" value="d" ${correctAnswer === 'd' ? 'checked' : ''}> Correct
+            </div>
+        </div>
+    `;
+    
+    questionsContainer.appendChild(questionDiv);
+    
+    // Add event listener to remove button
+    questionDiv.querySelector('.remove-question-btn').addEventListener('click', function() {
+        if (document.querySelectorAll('#edit-questions-container .question-container').length > 1) {
+            questionDiv.remove();
+        } else {
+            showToast('A quiz must have at least one question.', 'error');
+        }
+    });
+}
+
+// Update quiz
+function updateQuiz(e) {
+    e.preventDefault();
+    
+    const quizId = document.getElementById('edit-quiz-id').value;
+    const title = document.getElementById('edit-quiz-title').value.trim();
+    const subject = document.getElementById('edit-quiz-subject').value;
+    const status = document.getElementById('edit-quiz-status').value;
+    
+    if (!title) {
+        showToast('Please enter a quiz title', 'error');
+        return;
+    }
+    
+    const questionElements = document.querySelectorAll('#edit-questions-container .question-container');
+    if (questionElements.length === 0) {
+        showToast('Please add at least one question', 'error');
+        return;
+    }
+    
+    const questions = [];
+    let isValid = true;
+    
+    questionElements.forEach((questionEl, index) => {
+        const questionText = questionEl.querySelector('.question-text').value.trim();
+        const optionInputs = questionEl.querySelectorAll('.option-row input[type="text"]');
+        const correctAnswerRadio = questionEl.querySelector('input[type="radio"]:checked');
+        
+        if (!questionText) {
+            showToast(`Please enter text for question ${index + 1}`, 'error');
+            isValid = false;
+            return;
+        }
+        
+        if (!correctAnswerRadio) {
+            showToast(`Please select a correct answer for question ${index + 1}`, 'error');
+            isValid = false;
+            return;
+        }
+        
+        const options = {};
+        let optionCount = 0;
+        
+        optionInputs.forEach((input, i) => {
+            const optionValue = input.value.trim();
+            if (optionValue) {
+                const optionKey = String.fromCharCode(97 + i);
+                options[optionKey] = optionValue;
+                optionCount++;
+            }
+        });
+        
+        if (optionCount < 2) {
+            showToast(`Question ${index + 1} must have at least 2 options`, 'error');
+            isValid = false;
+            return;
+        }
+        
+        questions.push({
+            text: questionText,
+            options: options,
+            correctAnswer: correctAnswerRadio.value
+        });
+    });
+    
+    if (!isValid) return;
+    
+    // Update the quiz
+    db.collection('quizzes').doc(quizId).update({
+        title: title,
+        subject: subject,
+        status: status,
+        questions: questions,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    })
+    .then(() => {
+        showToast('Quiz updated successfully!');
+        document.getElementById('edit-quiz-modal').style.display = 'none';
+        loadQuizzes(currentQuizSubject);
+    })
+    .catch(error => {
+        console.error('Error updating quiz: ', error);
+        showToast('Error updating quiz: ' + error.message, 'error');
+    });
+}
+
+// Delete quiz
+function deleteQuiz(quizId) {
+    if (confirm('Are you sure you want to delete this quiz? This action cannot be undone.')) {
+        db.collection('quizzes').doc(quizId).delete()
+            .then(() => {
+                showToast('Quiz deleted successfully');
+                loadQuizzes(currentQuizSubject);
+            })
+            .catch(error => {
+                console.error('Error deleting quiz: ', error);
+                showToast('Error deleting quiz', 'error');
+            });
+    }
+}
+
+// Add question to create form
+function addQuestion() {
+    questionCount++;
+    const questionsContainer = document.getElementById('questions-container');
+    const questionId = `question-${questionCount}`;
+    
+    const questionDiv = document.createElement('div');
+    questionDiv.className = 'question-container';
+    questionDiv.id = questionId;
+    
+    questionDiv.innerHTML = `
+        <div class="question-header">
+            <h4>Question ${questionCount}</h4>
+            <button type="button" class="btn btn-warning btn-sm remove-question-btn" data-question="${questionId}">
+                <i class="fas fa-trash"></i> Remove
+            </button>
+        </div>
+        <div class="form-group">
+            <label>Question Text</label>
+            <textarea class="form-control question-text" placeholder="Enter question text" required></textarea>
+        </div>
+        
+        <div class="form-group">
+            <label>Options</label>
+            <div class="option-row">
+                <span class="option-letter">A)</span>
+                <input type="text" class="form-control" placeholder="Option A" required>
+                <input type="radio" name="correct-${questionCount}" value="a" required> Correct
+            </div>
+            <div class="option-row">
+                <span class="option-letter">B)</span>
+                <input type="text" class="form-control" placeholder="Option B" required>
+                <input type="radio" name="correct-${questionCount}" value="b"> Correct
+            </div>
+            <div class="option-row">
+                <span class="option-letter">C)</span>
+                <input type="text" class="form-control" placeholder="Option C">
+                <input type="radio" name="correct-${questionCount}" value="c"> Correct
+            </div>
+            <div class="option-row">
+                <span class="option-letter">D)</span>
+                <input type="text" class="form-control" placeholder="Option D">
+                <input type="radio" name="correct-${questionCount}" value="d"> Correct
+            </div>
+        </div>
+    `;
+    
+    questionsContainer.appendChild(questionDiv);
+    
+    // Add event listener to remove button
+    questionDiv.querySelector('.remove-question-btn').addEventListener('click', function() {
+        if (document.querySelectorAll('#questions-container .question-container').length > 1) {
+            questionDiv.remove();
+            questionCount--;
+            // Renumber remaining questions
+            renumberQuestions();
+        } else {
+            showToast('A quiz must have at least one question.', 'error');
+        }
+    });
+}
+
+// Renumber questions after removal
+function renumberQuestions() {
+    const questions = document.querySelectorAll('#questions-container .question-container');
+    questions.forEach((question, index) => {
+        const questionNumber = index + 1;
+        question.querySelector('h4').textContent = `Question ${questionNumber}`;
+        
+        // Update radio button names
+        const radios = question.querySelectorAll('input[type="radio"]');
+        radios.forEach(radio => {
+            radio.name = `correct-${questionNumber}`;
+        });
+    });
+    questionCount = questions.length;
+}
+
+// Reset quiz form
+function resetQuizForm() {
+    document.getElementById('questions-container').innerHTML = '';
+    document.getElementById('quiz-title').value = '';
+    document.getElementById('quiz-subject').value = '';
+    questionCount = 0;
+    addQuestion(); // Add first question
+}
+
+// Save new quiz
+function saveQuiz(e) {
+    e.preventDefault();
+    
+    const title = document.getElementById('quiz-title').value.trim();
+    const subject = document.getElementById('quiz-subject').value;
+
+    if (!title) {
+        showToast('Please enter a quiz title', 'error');
+        return;
+    }
+
+    if (!subject) {
+        showToast('Please select a subject', 'error');
+        return;
+    }
+
+    const questionElements = document.querySelectorAll('#questions-container .question-container');
+    if (questionElements.length === 0) {
+        showToast('Please add at least one question', 'error');
+        return;
+    }
+
+    const questions = [];
+    let isValid = true;
+
+    questionElements.forEach((questionEl, index) => {
+        const questionText = questionEl.querySelector('.question-text').value.trim();
+        const optionInputs = questionEl.querySelectorAll('.option-row input[type="text"]');
+        const correctAnswerRadio = questionEl.querySelector('input[type="radio"]:checked');
+
+        if (!questionText) {
+            showToast(`Please enter text for question ${index + 1}`, 'error');
+            isValid = false;
+            return;
+        }
+
+        if (!correctAnswerRadio) {
+            showToast(`Please select a correct answer for question ${index + 1}`, 'error');
+            isValid = false;
+            return;
+        }
+
+        const options = {};
+        let optionCount = 0;
+
+        optionInputs.forEach((input, i) => {
+            const optionValue = input.value.trim();
+            if (optionValue) {
+                const optionKey = String.fromCharCode(97 + i);
+                options[optionKey] = optionValue;
+                optionCount++;
+            }
+        });
+
+        if (optionCount < 2) {
+            showToast(`Question ${index + 1} must have at least 2 options`, 'error');
+            isValid = false;
+            return;
+        }
+
+        questions.push({
+            text: questionText,
+            options: options,
+            correctAnswer: correctAnswerRadio.value
+        });
+    });
+
+    if (!isValid) return;
+
+    // Create new quiz
+    db.collection('quizzes').add({
+        title: title,
+        subject: subject,
+        questions: questions,
+        status: 'active',
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        createdBy: currentUser.uid
+    })
+    .then(() => {
+        showToast('Quiz created successfully!');
+        document.getElementById('create-quiz-modal').style.display = 'none';
+        loadQuizzes(currentQuizSubject);
+    })
+    .catch(error => {
+        console.error('Error creating quiz: ', error);
+        showToast('Error creating quiz: ' + error.message, 'error');
+    });
+}
+
+// Update admin profile
+function updateProfile(e) {
+    e.preventDefault();
+    
+    const name = document.getElementById('admin-name').value.trim();
+    const phone = document.getElementById('admin-phone').value.trim();
+    
+    if (!name) {
+        showToast('Please enter your name', 'error');
+        return;
+    }
+    
+    db.collection('users').doc(currentUser.uid).update({
+        name: name,
+        phone: phone,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    })
+    .then(() => {
+        showToast('Profile updated successfully!');
+    })
+    .catch(error => {
+        console.error('Error updating profile: ', error);
+        showToast('Error updating profile: ' + error.message, 'error');
+    });
+}
+
+// Change password
+function changePassword(e) {
+    e.preventDefault();
+    
+    const currentPassword = document.getElementById('current-password').value;
+    const newPassword = document.getElementById('new-password').value;
+    const confirmPassword = document.getElementById('confirm-password').value;
+    
+    if (!currentPassword || !newPassword || !confirmPassword) {
+        showToast('Please fill in all password fields', 'error');
+        return;
+    }
+    
+    if (newPassword !== confirmPassword) {
+        showToast('New passwords do not match', 'error');
+        return;
+    }
+    
+    if (newPassword.length < 6) {
+        showToast('New password must be at least 6 characters long', 'error');
+        return;
+    }
+    
+    // Reauthenticate user
+    const credential = firebase.auth.EmailAuthProvider.credential(
+        currentUser.email, 
+        currentPassword
+    );
+    
+    currentUser.reauthenticateWithCredential(credential)
+        .then(() => {
+            // Change password
+            return currentUser.updatePassword(newPassword);
+        })
+        .then(() => {
+            showToast('Password changed successfully!');
+            document.getElementById('password-form').reset();
+        })
+        .catch(error => {
+            console.error('Error changing password: ', error);
+            if (error.code === 'auth/wrong-password') {
+                showToast('Current password is incorrect', 'error');
+            } else {
+                showToast('Error changing password: ' + error.message, 'error');
+            }
+        });
+}
+   </script>
+</body>
+</html>
